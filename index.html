@@ -121,25 +121,32 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
+      gap: 6px;
     }
     .brand h1 {
       margin: 0;
-      font-size: 17px;
+      font-size: 16px;
       color: var(--gold-light);
       letter-spacing: 0.5px;
+      white-space: nowrap;
     }
     .header-actions {
       display: flex;
-      gap: 6px;
+      gap: 5px;
     }
     .btn-header {
       font-size: 12px;
       color: var(--text);
       background: var(--card-light);
       border: 1px solid var(--border);
-      padding: 5px 9px;
+      padding: 5px 8px;
       border-radius: 8px;
       cursor: pointer;
+      white-space: nowrap;
+    }
+    .btn-header.cloud-on {
+      border-color: var(--success);
+      color: #34d399;
     }
     .container {
       max-width: 640px;
@@ -185,6 +192,9 @@
       font-weight: 700;
       color: var(--gold-light);
       margin: 0 0 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
     }
     .form-row {
       display: grid;
@@ -320,6 +330,7 @@
     .badge-cat { background: rgba(245, 158, 11, 0.18); color: var(--gold-light); }
     .badge-paid { background: rgba(16, 185, 129, 0.2); color: #34d399; }
     .badge-unpaid { background: rgba(249, 115, 22, 0.2); color: #fb923c; }
+    .badge-synced { background: rgba(56, 189, 248, 0.18); color: #38bdf8; }
     .rec-actions {
       display: flex;
       justify-content: flex-end;
@@ -345,6 +356,44 @@
       font-size: 13px;
     }
     .cat-row:last-child { border-bottom: none; }
+
+    /* Modal 雲端設定彈窗 */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.75);
+      z-index: 200;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .modal-box {
+      background: var(--card);
+      border: 1px solid var(--gold);
+      border-radius: 14px;
+      padding: 18px;
+      width: 100%;
+      max-width: 420px;
+    }
+    .modal-box h3 {
+      margin: 0 0 8px;
+      color: var(--gold-light);
+      font-size: 17px;
+    }
+    .modal-box p {
+      margin: 0 0 12px;
+      font-size: 13px;
+      color: var(--muted);
+      line-height: 1.5;
+    }
+    .modal-actions {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-top: 12px;
+    }
+
     .toast {
       position: fixed;
       bottom: 24px;
@@ -360,7 +409,8 @@
       opacity: 0;
       pointer-events: none;
       transition: opacity 0.25s;
-      z-index: 100;
+      z-index: 300;
+      white-space: nowrap;
     }
     .toast.show { opacity: 1; }
   </style>
@@ -396,13 +446,14 @@
   </div>
 </div>
 
-<!-- 主記帳畫面 -->
-<div id="mainApp" style="display: none;">
+<!-- 主應用程式畫面 -->
+<div id="mainApp" style="display:none;">
   <header>
     <div class="brand">
-      <h1>翔大工程行｜工地記帳本</h1>
+      <h1>翔大工程行｜記帳本</h1>
       <div class="header-actions">
-        <button class="btn-header" onclick="changePin()">🔑 改密碼</button>
+        <button class="btn-header" id="cloudBtn" onclick="openCloudModal()">☁️ 雲端設定</button>
+        <button class="btn-header" onclick="changePin()">🔑 密碼</button>
         <button class="btn-header" onclick="lockApp()">🔒 鎖定</button>
       </div>
     </div>
@@ -425,7 +476,10 @@
     </div>
 
     <div class="card">
-      <div class="card-title">＋ 新增施工／支出紀錄</div>
+      <div class="card-title">
+        <span>＋ 新增施工／支出紀錄</span>
+        <span id="cloudStatusTag" style="font-size:11px;color:#94a3b8;font-weight:400;">本機儲存</span>
+      </div>
       <div class="form-row">
         <div class="form-group">
           <label>施工日期</label>
@@ -544,15 +598,115 @@
   </div>
 </div>
 
+<!-- 雲端試算表設定視窗 -->
+<div class="modal-backdrop" id="cloudModal">
+  <div class="modal-box">
+    <h3>☁️ Google 試算表全自動備份設定</h3>
+    <p>貼上您的 Google Apps Script 網頁應用程式網址（結尾為 <strong>/exec</strong>），設定後每次按「儲存這筆紀錄」都會自動備份至您的雲端試算表。</p>
+    <div class="form-group">
+      <label>Google 試算表接收網址 (/exec)</label>
+      <input type="url" id="cloudUrlInput" placeholder="https://script.google.com/macros/s/.../exec" />
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-primary" onclick="saveCloudUrl()">儲存雲端設定</button>
+      <button class="btn btn-secondary" onclick="syncAllToCloud()">🔄 立即備份全部舊紀錄至試算表</button>
+      <button class="btn btn-secondary" style="color:#94a3b8;" onclick="closeCloudModal()">關閉視窗</button>
+    </div>
+  </div>
+</div>
+
 <div class="toast" id="toast">已儲存</div>
 
 <script>
   const STORAGE_KEY = 'xiangda_ledger_v1';
   const PIN_KEY = 'xiangda_ledger_pin_v1';
+  const CLOUD_URL_KEY = 'xiangda_cloud_webhook_v1';
   let currentInputPin = '';
 
   function getSavedPin() {
     return localStorage.getItem(PIN_KEY) || '8888';
+  }
+
+  function getCloudUrl() {
+    return localStorage.getItem(CLOUD_URL_KEY) || '';
+  }
+
+  function updateCloudIndicator() {
+    const url = getCloudUrl();
+    const btn = document.getElementById('cloudBtn');
+    const tag = document.getElementById('cloudStatusTag');
+    if (url) {
+      btn.classList.add('cloud-on');
+      btn.textContent = '☁️ 雲端已連線';
+      tag.textContent = '✅ 自動同步至 Google 試算表';
+      tag.style.color = '#34d399';
+    } else {
+      btn.classList.remove('cloud-on');
+      btn.textContent = '☁️ 雲端設定';
+      tag.textContent = '僅本機儲存（未設雲端）';
+      tag.style.color = '#94a3b8';
+    }
+  }
+
+  function openCloudModal() {
+    document.getElementById('cloudUrlInput').value = getCloudUrl();
+    document.getElementById('cloudModal').style.display = 'flex';
+  }
+
+  function closeCloudModal() {
+    document.getElementById('cloudModal').style.display = 'none';
+  }
+
+  function saveCloudUrl() {
+    const val = document.getElementById('cloudUrlInput').value.trim();
+    if (val && !val.startsWith('https://script.google.com/')) {
+      alert('網址格式似乎不正確，請貼上以 https://script.google.com/ 開頭、結尾為 /exec 的網址');
+      return;
+    }
+    localStorage.setItem(CLOUD_URL_KEY, val);
+    updateCloudIndicator();
+    closeCloudModal();
+    showToast(val ? '☁️ 已啟用 Google 試算表自動備份' : '已清除雲端網址');
+  }
+
+  async function pushToCloud(payload) {
+    const url = getCloudUrl();
+    if (!url) return false;
+    try {
+      await fetch(url, {
+        method: 'POST',
+        mode: 'no-cors',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(payload)
+      });
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  async function syncAllToCloud() {
+    const url = getCloudUrl();
+    if (!url) {
+      alert('請先在上方輸入並儲存 Google 試算表接收網址！');
+      return;
+    }
+    if (records.length === 0) {
+      alert('目前沒有紀錄可備份');
+      return;
+    }
+    if (!confirm(`確定要將目前手機裡的全部 ${records.length} 筆紀錄一次傳送到 Google 試算表嗎？`)) return;
+    showToast('⏳ 正在上傳至 Google 試算表...');
+    const ok = await pushToCloud(records);
+    if (ok) {
+      records.forEach(r => r.synced = true);
+      saveData();
+      render();
+      closeCloudModal();
+      showToast(`✅ 已傳送 ${records.length} 筆資料至雲端試算表！`);
+    } else {
+      alert('上傳失敗，請確認手機網路連線是否正常');
+    }
   }
 
   function updatePinDots() {
@@ -624,9 +778,9 @@
   }
 
   const defaultRecords = [
-    { id: 1703120001, date: '2026-12-21', site: '預設案場', cat: '拆除清運', item: '清運（車子清運）', qty: 1, unit: '式', price: 54000, status: '已付款' },
-    { id: 1703120002, date: '2026-12-21', site: '預設案場', cat: '拆除清運', item: '打石工資', qty: 16, unit: '工', price: 3000, status: '已付款' },
-    { id: 1703120003, date: '2026-12-21', site: '預設案場', cat: '點工雜項', item: '粗工工資', qty: 1, unit: '式', price: 10000, status: '已付款' }
+    { id: 1703120001, date: '2026-12-21', site: '預設案場', cat: '拆除清運', item: '清運（車子清運）', qty: 1, unit: '式', price: 54000, status: '已付款', synced: false },
+    { id: 1703120002, date: '2026-12-21', site: '預設案場', cat: '拆除清運', item: '打石工資', qty: 16, unit: '工', price: 3000, status: '已付款', synced: false },
+    { id: 1703120003, date: '2026-12-21', site: '預設案場', cat: '點工雜項', item: '粗工工資', qty: 1, unit: '式', price: 10000, status: '已付款', synced: false }
   ];
 
   let records = JSON.parse(localStorage.getItem(STORAGE_KEY));
@@ -636,6 +790,7 @@
   }
 
   document.getElementById('inDate').valueAsDate = new Date();
+  updateCloudIndicator();
 
   function saveData() {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
@@ -645,7 +800,7 @@
     const t = document.getElementById('toast');
     t.textContent = msg;
     t.classList.add('show');
-    setTimeout(() => t.classList.remove('show'), 2000);
+    setTimeout(() => t.classList.remove('show'), 2200);
   }
 
   function updatePreview() {
@@ -655,7 +810,7 @@
     document.getElementById('previewSubtotal').textContent = 'NT$ ' + sub.toLocaleString();
   }
 
-  function addRecord() {
+  async function addRecord() {
     const date = document.getElementById('inDate').value || new Date().toISOString().slice(0, 10);
     const site = document.getElementById('inSite').value.trim() || '未指定案場';
     const cat = document.getElementById('inCat').value;
@@ -674,18 +829,35 @@
       return;
     }
 
-    records.unshift({
+    const newRec = {
       id: Date.now(),
-      date, site, cat, item, qty, unit, price, status
-    });
+      date, site, cat, item, qty, unit, price, status,
+      synced: false
+    };
 
+    records.unshift(newRec);
     saveData();
+
     document.getElementById('inItem').value = '';
     document.getElementById('inQty').value = '1';
     document.getElementById('inPrice').value = '';
     updatePreview();
     render();
-    showToast('✅ 已儲存至手機記帳本');
+
+    if (getCloudUrl()) {
+      showToast('⏳ 儲存中並同步至 Google 試算表...');
+      const ok = await pushToCloud(newRec);
+      if (ok) {
+        newRec.synced = true;
+        saveData();
+        render();
+        showToast('✅ 已儲存並自動備份至雲端試算表！');
+      } else {
+        showToast('⚠️ 已存手機，雲端備份待連線重試');
+      }
+    } else {
+      showToast('✅ 已儲存至手機記帳本');
+    }
   }
 
   function toggleStatus(id) {
@@ -755,11 +927,12 @@
 
     const listEl = document.getElementById('recordList');
     if (filtered.length === 0) {
-      listEl.innerHTML = '<div style="text-align:center;color:#94a3b8;padding:24px;">目前沒有符合條件的紀錄</div>';
+      listEl.innerHTML = '<div style="text-align:center;color:#94a3b8;padding:20px;">目前沒有符合條件的紀錄</div>';
     } else {
       listEl.innerHTML = filtered.map(r => {
         const sub = Math.round(r.qty * r.price);
         const isUnpaid = r.status === '未付款';
+        const syncBadge = r.synced ? '<span class="badge badge-synced">☁️ 已備份</span>' : '';
         return `
           <div class="record-item ${isUnpaid ? 'unpaid-border' : ''}">
             <div class="rec-top">
@@ -771,6 +944,7 @@
               <span>📍 ${r.site}</span>
               <span class="badge badge-cat">${r.cat}</span>
               <span class="badge ${isUnpaid ? 'badge-unpaid' : 'badge-paid'}">${r.status}</span>
+              ${syncBadge}
             </div>
             <div style="font-size:12px;color:#cbd5e1;margin-bottom:6px;">
               明細：${r.qty} ${r.unit} × ${r.price.toLocaleString()} 元
