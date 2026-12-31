@@ -1,0 +1,849 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="翔大記帳" />
+  <title>翔大工程行｜工地施工與成本記帳本</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --card-light: #273549;
+      --gold: #f59e0b;
+      --gold-light: #fbbf24;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --border: #334155;
+      --danger: #ef4444;
+      --success: #10b981;
+      --warning: #f97316;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+      background-color: var(--bg);
+      color: var(--text);
+      padding-bottom: 90px;
+    }
+
+    /* 密碼鎖定畫面 */
+    #lockScreen {
+      position: fixed;
+      inset: 0;
+      background: linear-gradient(160deg, #0f172a 0%, #1e293b 100%);
+      z-index: 9999;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+    .lock-box {
+      width: 100%;
+      max-width: 340px;
+      text-align: center;
+    }
+    .lock-title {
+      font-size: 20px;
+      font-weight: 700;
+      color: var(--gold-light);
+      margin-bottom: 6px;
+      letter-spacing: 1px;
+    }
+    .lock-sub {
+      font-size: 13px;
+      color: var(--muted);
+      margin-bottom: 24px;
+    }
+    .pin-dots {
+      display: flex;
+      justify-content: center;
+      gap: 16px;
+      margin-bottom: 12px;
+    }
+    .pin-dot {
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      border: 2px solid var(--gold);
+      background: transparent;
+      transition: background 0.15s;
+    }
+    .pin-dot.filled {
+      background: var(--gold-light);
+    }
+    .lock-error {
+      height: 20px;
+      font-size: 13px;
+      color: #f87171;
+      margin-bottom: 16px;
+    }
+    .keypad {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+    }
+    .key-btn {
+      background: var(--card);
+      border: 1px solid var(--border);
+      color: var(--text);
+      font-size: 22px;
+      font-weight: 700;
+      height: 62px;
+      border-radius: 14px;
+      cursor: pointer;
+    }
+    .key-btn:active {
+      background: var(--gold);
+      color: #0f172a;
+    }
+    .key-btn.action-key {
+      font-size: 14px;
+      color: var(--muted);
+      background: rgba(30, 41, 59, 0.5);
+    }
+
+    /* 主畫面樣式 */
+    header {
+      background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
+      border-bottom: 2px solid var(--gold);
+      padding: 14px 16px;
+      position: sticky;
+      top: 0;
+      z-index: 50;
+    }
+    .brand {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .brand h1 {
+      margin: 0;
+      font-size: 17px;
+      color: var(--gold-light);
+      letter-spacing: 0.5px;
+    }
+    .header-actions {
+      display: flex;
+      gap: 6px;
+    }
+    .btn-header {
+      font-size: 12px;
+      color: var(--text);
+      background: var(--card-light);
+      border: 1px solid var(--border);
+      padding: 5px 9px;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+    .container {
+      max-width: 640px;
+      margin: 0 auto;
+      padding: 14px;
+    }
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+    .kpi-box {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 8px;
+      text-align: center;
+    }
+    .kpi-label {
+      font-size: 11px;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+    .kpi-val {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--gold-light);
+      word-break: break-all;
+    }
+    .kpi-val.unpaid { color: var(--warning); }
+    .kpi-val.count { color: #38bdf8; }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+      margin-bottom: 14px;
+    }
+    .card-title {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--gold-light);
+      margin: 0 0 12px;
+    }
+    .form-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+    .form-row-3 {
+      display: grid;
+      grid-template-columns: 0.9fr 0.85fr 1.35fr;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .form-group {
+      display: flex;
+      flex-direction: column;
+      margin-bottom: 10px;
+    }
+    .form-row .form-group, .form-row-3 .form-group { margin-bottom: 0; }
+    label {
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+    input, select {
+      width: 100%;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 8px;
+      padding: 10px;
+      font-size: 15px;
+      outline: none;
+    }
+    input:focus, select:focus {
+      border-color: var(--gold);
+    }
+    .subtotal-preview {
+      background: var(--card-light);
+      border-radius: 8px;
+      padding: 10px 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+      font-size: 14px;
+    }
+    .subtotal-preview strong {
+      font-size: 18px;
+      color: var(--gold-light);
+    }
+    .btn {
+      width: 100%;
+      border: none;
+      border-radius: 8px;
+      padding: 12px;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .btn:active { opacity: 0.85; }
+    .btn-primary {
+      background: linear-gradient(135deg, var(--gold) 0%, #d97706 100%);
+      color: #0f172a;
+    }
+    .btn-group {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+    .btn-secondary {
+      background: var(--card-light);
+      color: var(--text);
+      border: 1px solid var(--border);
+      font-size: 13px;
+      padding: 10px;
+    }
+    .filter-bar {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      margin-bottom: 12px;
+    }
+    .filter-bar select {
+      font-size: 13px;
+      padding: 8px 6px;
+    }
+    .record-item {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--gold);
+      border-radius: 10px;
+      padding: 12px;
+      margin-bottom: 10px;
+    }
+    .record-item.unpaid-border {
+      border-left-color: var(--warning);
+    }
+    .rec-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      margin-bottom: 6px;
+    }
+    .rec-title {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--text);
+    }
+    .rec-amount {
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--gold-light);
+      white-space: nowrap;
+      margin-left: 8px;
+    }
+    .rec-meta {
+      font-size: 12px;
+      color: var(--muted);
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+      margin-bottom: 6px;
+    }
+    .badge {
+      padding: 2px 7px;
+      border-radius: 6px;
+      font-size: 11px;
+      font-weight: 600;
+    }
+    .badge-cat { background: rgba(245, 158, 11, 0.18); color: var(--gold-light); }
+    .badge-paid { background: rgba(16, 185, 129, 0.2); color: #34d399; }
+    .badge-unpaid { background: rgba(249, 115, 22, 0.2); color: #fb923c; }
+    .rec-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      border-top: 1px solid var(--border);
+      padding-top: 8px;
+    }
+    .btn-mini {
+      background: var(--card-light);
+      color: var(--muted);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 5px 10px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .btn-mini.del { color: #f87171; border-color: rgba(239, 68, 68, 0.4); }
+    .cat-row {
+      display: flex;
+      justify-content: space-between;
+      padding: 7px 0;
+      border-bottom: 1px solid var(--border);
+      font-size: 13px;
+    }
+    .cat-row:last-child { border-bottom: none; }
+    .toast {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: var(--gold);
+      color: #0f172a;
+      font-weight: 700;
+      padding: 10px 20px;
+      border-radius: 24px;
+      font-size: 14px;
+      box-shadow: 0 4px 15px rgba(0,0,0,0.4);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s;
+      z-index: 100;
+    }
+    .toast.show { opacity: 1; }
+  </style>
+</head>
+<body>
+
+<!-- 4位數密碼鎖定畫面 -->
+<div id="lockScreen">
+  <div class="lock-box">
+    <div class="lock-title">🔒 翔大工程行｜記帳系統</div>
+    <div class="lock-sub" id="lockHint">請輸入 4 位數 PIN 碼解鎖（預設 8888）</div>
+    <div class="pin-dots">
+      <div class="pin-dot" id="dot0"></div>
+      <div class="pin-dot" id="dot1"></div>
+      <div class="pin-dot" id="dot2"></div>
+      <div class="pin-dot" id="dot3"></div>
+    </div>
+    <div class="lock-error" id="lockError"></div>
+    <div class="keypad">
+      <button class="key-btn" onclick="pressKey('1')">1</button>
+      <button class="key-btn" onclick="pressKey('2')">2</button>
+      <button class="key-btn" onclick="pressKey('3')">3</button>
+      <button class="key-btn" onclick="pressKey('4')">4</button>
+      <button class="key-btn" onclick="pressKey('5')">5</button>
+      <button class="key-btn" onclick="pressKey('6')">6</button>
+      <button class="key-btn" onclick="pressKey('7')">7</button>
+      <button class="key-btn" onclick="pressKey('8')">8</button>
+      <button class="key-btn" onclick="pressKey('9')">9</button>
+      <button class="key-btn action-key" onclick="clearPin()">清除</button>
+      <button class="key-btn" onclick="pressKey('0')">0</button>
+      <button class="key-btn action-key" onclick="backspacePin()">⌫</button>
+    </div>
+  </div>
+</div>
+
+<!-- 主記帳畫面 -->
+<div id="mainApp" style="display: none;">
+  <header>
+    <div class="brand">
+      <h1>翔大工程行｜工地記帳本</h1>
+      <div class="header-actions">
+        <button class="btn-header" onclick="changePin()">🔑 改密碼</button>
+        <button class="btn-header" onclick="lockApp()">🔒 鎖定</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="container">
+    <div class="kpi-grid">
+      <div class="kpi-box">
+        <div class="kpi-label">累計總支出</div>
+        <div class="kpi-val" id="kpiTotal">NT$ 0</div>
+      </div>
+      <div class="kpi-box">
+        <div class="kpi-label">未付款金額</div>
+        <div class="kpi-val unpaid" id="kpiUnpaid">NT$ 0</div>
+      </div>
+      <div class="kpi-box">
+        <div class="kpi-label">篩選筆數</div>
+        <div class="kpi-val count" id="kpiCount">0 筆</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">＋ 新增施工／支出紀錄</div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>施工日期</label>
+          <input type="date" id="inDate" />
+        </div>
+        <div class="form-group">
+          <label>案場／業主名稱</label>
+          <input type="text" id="inSite" placeholder="例：善化鄧先生" />
+        </div>
+      </div>
+
+      <div class="form-row">
+        <div class="form-group">
+          <label>工種分類</label>
+          <select id="inCat">
+            <option value="拆除清運">拆除清運</option>
+            <option value="泥作工程">泥作工程</option>
+            <option value="防水工程">防水工程</option>
+            <option value="水電工程">水電工程</option>
+            <option value="鋼構增建">鋼構增建</option>
+            <option value="門窗鐵件">門窗鐵件</option>
+            <option value="油漆工程">油漆工程</option>
+            <option value="木作天花">木作天花</option>
+            <option value="點工雜項">點工雜項</option>
+            <option value="材料進貨">材料進貨</option>
+            <option value="清潔撤場">清潔撤場</option>
+            <option value="其他">其他</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>付款狀態</label>
+          <select id="inStatus">
+            <option value="已付款">已付款</option>
+            <option value="未付款">未付款</option>
+            <option value="已請款">已請款</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label>施工項目與內容明細</label>
+        <input type="text" id="inItem" placeholder="例：打石工資、清運車趟、水泥砂進料..." />
+      </div>
+
+      <div class="form-row-3">
+        <div class="form-group">
+          <label>數量</label>
+          <input type="number" id="inQty" value="1" min="0" step="0.5" inputmode="decimal" oninput="updatePreview()" />
+        </div>
+        <div class="form-group">
+          <label>單位</label>
+          <select id="inUnit">
+            <option value="式">式</option>
+            <option value="工">工</option>
+            <option value="坪">坪</option>
+            <option value="車">車</option>
+            <option value="支">支</option>
+            <option value="樘">樘</option>
+            <option value="組">組</option>
+            <option value="包">包</option>
+            <option value="趟">趟</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>單價 (元)</label>
+          <input type="number" id="inPrice" placeholder="0" min="0" inputmode="numeric" oninput="updatePreview()" />
+        </div>
+      </div>
+
+      <div class="subtotal-preview">
+        <span>本筆小計金額：</span>
+        <strong id="previewSubtotal">NT$ 0</strong>
+      </div>
+
+      <button class="btn btn-primary" onclick="addRecord()">儲存這筆紀錄</button>
+    </div>
+
+    <div class="btn-group">
+      <button class="btn btn-secondary" onclick="copyTextSummary()">📋 複製文字傳 LINE</button>
+      <button class="btn btn-secondary" onclick="exportCSV()">📥 匯出 Excel (CSV)</button>
+    </div>
+
+    <div class="filter-bar">
+      <select id="filterSite" onchange="render()">
+        <option value="ALL">全部案場</option>
+      </select>
+      <select id="filterCat" onchange="render()">
+        <option value="ALL">全部工種</option>
+        <option value="拆除清運">拆除清運</option>
+        <option value="泥作工程">泥作工程</option>
+        <option value="防水工程">防水工程</option>
+        <option value="水電工程">水電工程</option>
+        <option value="鋼構增建">鋼構增建</option>
+        <option value="門窗鐵件">門窗鐵件</option>
+        <option value="油漆工程">油漆工程</option>
+        <option value="木作天花">木作天花</option>
+        <option value="點工雜項">點工雜項</option>
+        <option value="材料進貨">材料進貨</option>
+        <option value="清潔撤場">清潔撤場</option>
+        <option value="其他">其他</option>
+      </select>
+      <select id="filterStatus" onchange="render()">
+        <option value="ALL">全部狀態</option>
+        <option value="已付款">已付款</option>
+        <option value="未付款">未付款</option>
+        <option value="已請款">已請款</option>
+      </select>
+    </div>
+
+    <div id="recordList"></div>
+
+    <div class="card" style="margin-top: 16px;">
+      <div class="card-title">📊 各工種累計支出統計</div>
+      <div id="catSummary"></div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast">已儲存</div>
+
+<script>
+  const STORAGE_KEY = 'xiangda_ledger_v1';
+  const PIN_KEY = 'xiangda_ledger_pin_v1';
+  let currentInputPin = '';
+
+  function getSavedPin() {
+    return localStorage.getItem(PIN_KEY) || '8888';
+  }
+
+  function updatePinDots() {
+    for (let i = 0; i < 4; i++) {
+      const dot = document.getElementById('dot' + i);
+      if (i < currentInputPin.length) {
+        dot.classList.add('filled');
+      } else {
+        dot.classList.remove('filled');
+      }
+    }
+  }
+
+  function pressKey(digit) {
+    if (currentInputPin.length >= 4) return;
+    currentInputPin += digit;
+    document.getElementById('lockError').textContent = '';
+    updatePinDots();
+
+    if (currentInputPin.length === 4) {
+      setTimeout(() => {
+        if (currentInputPin === getSavedPin()) {
+          document.getElementById('lockScreen').style.display = 'none';
+          document.getElementById('mainApp').style.display = 'block';
+          currentInputPin = '';
+          updatePinDots();
+        } else {
+          document.getElementById('lockError').textContent = '密碼錯誤，請重新輸入';
+          currentInputPin = '';
+          updatePinDots();
+        }
+      }, 150);
+    }
+  }
+
+  function clearPin() {
+    currentInputPin = '';
+    document.getElementById('lockError').textContent = '';
+    updatePinDots();
+  }
+
+  function backspacePin() {
+    currentInputPin = currentInputPin.slice(0, -1);
+    updatePinDots();
+  }
+
+  function lockApp() {
+    currentInputPin = '';
+    updatePinDots();
+    document.getElementById('lockError').textContent = '';
+    document.getElementById('mainApp').style.display = 'none';
+    document.getElementById('lockScreen').style.display = 'flex';
+  }
+
+  function changePin() {
+    const newPin = prompt('請輸入新的 4 位數數字密碼（例如：1234）：');
+    if (newPin === null) return;
+    if (!/^\d{4}$/.test(newPin)) {
+      alert('密碼必須剛好是 4 位數純數字！');
+      return;
+    }
+    localStorage.setItem(PIN_KEY, newPin);
+    document.getElementById('lockHint').textContent = '請輸入您的 4 位數專屬 PIN 碼';
+    showToast('🔑 密碼已更新為 ' + newPin);
+  }
+
+  if (localStorage.getItem(PIN_KEY)) {
+    document.getElementById('lockHint').textContent = '請輸入您的 4 位數專屬 PIN 碼';
+  }
+
+  const defaultRecords = [
+    { id: 1703120001, date: '2026-12-21', site: '預設案場', cat: '拆除清運', item: '清運（車子清運）', qty: 1, unit: '式', price: 54000, status: '已付款' },
+    { id: 1703120002, date: '2026-12-21', site: '預設案場', cat: '拆除清運', item: '打石工資', qty: 16, unit: '工', price: 3000, status: '已付款' },
+    { id: 1703120003, date: '2026-12-21', site: '預設案場', cat: '點工雜項', item: '粗工工資', qty: 1, unit: '式', price: 10000, status: '已付款' }
+  ];
+
+  let records = JSON.parse(localStorage.getItem(STORAGE_KEY));
+  if (!records || !Array.isArray(records)) {
+    records = defaultRecords;
+    saveData();
+  }
+
+  document.getElementById('inDate').valueAsDate = new Date();
+
+  function saveData() {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
+  }
+
+  function showToast(msg) {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    setTimeout(() => t.classList.remove('show'), 2000);
+  }
+
+  function updatePreview() {
+    const qty = parseFloat(document.getElementById('inQty').value) || 0;
+    const price = parseFloat(document.getElementById('inPrice').value) || 0;
+    const sub = Math.round(qty * price);
+    document.getElementById('previewSubtotal').textContent = 'NT$ ' + sub.toLocaleString();
+  }
+
+  function addRecord() {
+    const date = document.getElementById('inDate').value || new Date().toISOString().slice(0, 10);
+    const site = document.getElementById('inSite').value.trim() || '未指定案場';
+    const cat = document.getElementById('inCat').value;
+    const status = document.getElementById('inStatus').value;
+    const item = document.getElementById('inItem').value.trim();
+    const qty = parseFloat(document.getElementById('inQty').value);
+    const unit = document.getElementById('inUnit').value;
+    const price = parseFloat(document.getElementById('inPrice').value);
+
+    if (!item) {
+      alert('請輸入「施工項目與內容明細」');
+      return;
+    }
+    if (isNaN(qty) || qty <= 0 || isNaN(price) || price < 0) {
+      alert('請輸入正確的數量與單價');
+      return;
+    }
+
+    records.unshift({
+      id: Date.now(),
+      date, site, cat, item, qty, unit, price, status
+    });
+
+    saveData();
+    document.getElementById('inItem').value = '';
+    document.getElementById('inQty').value = '1';
+    document.getElementById('inPrice').value = '';
+    updatePreview();
+    render();
+    showToast('✅ 已儲存至手機記帳本');
+  }
+
+  function toggleStatus(id) {
+    const rec = records.find(r => r.id === id);
+    if (!rec) return;
+    const order = ['已付款', '未付款', '已請款'];
+    const nextIdx = (order.indexOf(rec.status) + 1) % order.length;
+    rec.status = order[nextIdx];
+    saveData();
+    render();
+    showToast(`狀態已切換為：${rec.status}`);
+  }
+
+  function deleteRecord(id) {
+    if (!confirm('確定要刪除這筆紀錄嗎？')) return;
+    records = records.filter(r => r.id !== id);
+    saveData();
+    render();
+    showToast('🗑️ 已刪除紀錄');
+  }
+
+  function updateSiteFilterOptions() {
+    const select = document.getElementById('filterSite');
+    const currentVal = select.value;
+    const sites = [...new Set(records.map(r => r.site))];
+    select.innerHTML = '<option value="ALL">全部案場</option>';
+    sites.forEach(s => {
+      const opt = document.createElement('option');
+      opt.value = s;
+      opt.textContent = s;
+      select.appendChild(opt);
+    });
+    if (sites.includes(currentVal)) select.value = currentVal;
+  }
+
+  function getFilteredRecords() {
+    const fSite = document.getElementById('filterSite').value;
+    const fCat = document.getElementById('filterCat').value;
+    const fStatus = document.getElementById('filterStatus').value;
+
+    return records.filter(r => {
+      if (fSite !== 'ALL' && r.site !== fSite) return false;
+      if (fCat !== 'ALL' && r.cat !== fCat) return false;
+      if (fStatus !== 'ALL' && r.status !== fStatus) return false;
+      return true;
+    });
+  }
+
+  function render() {
+    updateSiteFilterOptions();
+    const filtered = getFilteredRecords();
+
+    let total = 0;
+    let unpaid = 0;
+    const catMap = {};
+
+    filtered.forEach(r => {
+      const sub = Math.round(r.qty * r.price);
+      total += sub;
+      if (r.status === '未付款') unpaid += sub;
+      catMap[r.cat] = (catMap[r.cat] || 0) + sub;
+    });
+
+    document.getElementById('kpiTotal').textContent = 'NT$ ' + total.toLocaleString();
+    document.getElementById('kpiUnpaid').textContent = 'NT$ ' + unpaid.toLocaleString();
+    document.getElementById('kpiCount').textContent = filtered.length + ' 筆';
+
+    const listEl = document.getElementById('recordList');
+    if (filtered.length === 0) {
+      listEl.innerHTML = '<div style="text-align:center;color:#94a3b8;padding:24px;">目前沒有符合條件的紀錄</div>';
+    } else {
+      listEl.innerHTML = filtered.map(r => {
+        const sub = Math.round(r.qty * r.price);
+        const isUnpaid = r.status === '未付款';
+        return `
+          <div class="record-item ${isUnpaid ? 'unpaid-border' : ''}">
+            <div class="rec-top">
+              <div class="rec-title">${r.item}</div>
+              <div class="rec-amount">NT$ ${sub.toLocaleString()}</div>
+            </div>
+            <div class="rec-meta">
+              <span>📅 ${r.date}</span>
+              <span>📍 ${r.site}</span>
+              <span class="badge badge-cat">${r.cat}</span>
+              <span class="badge ${isUnpaid ? 'badge-unpaid' : 'badge-paid'}">${r.status}</span>
+            </div>
+            <div style="font-size:12px;color:#cbd5e1;margin-bottom:6px;">
+              明細：${r.qty} ${r.unit} × ${r.price.toLocaleString()} 元
+            </div>
+            <div class="rec-actions">
+              <button class="btn-mini" onclick="toggleStatus(${r.id})">切換付款狀態</button>
+              <button class="btn-mini del" onclick="deleteRecord(${r.id})">刪除</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    const catEl = document.getElementById('catSummary');
+    const sortedCats = Object.entries(catMap).sort((a, b) => b[1] - a[1]);
+    if (sortedCats.length === 0) {
+      catEl.innerHTML = '<div style="color:#94a3b8;font-size:13px;">尚無統計資料</div>';
+    } else {
+      catEl.innerHTML = sortedCats.map(([c, val]) => {
+        const pct = total > 0 ? ((val / total) * 100).toFixed(1) : '0.0';
+        return `
+          <div class="cat-row">
+            <span>${c}</span>
+            <span><strong>NT$ ${val.toLocaleString()}</strong> <small style="color:#94a3b8;">(${pct}%)</small></span>
+          </div>
+        `;
+      }).join('');
+    }
+  }
+
+  function copyTextSummary() {
+    const filtered = getFilteredRecords();
+    if (filtered.length === 0) {
+      alert('目前沒有可複製的紀錄');
+      return;
+    }
+    let total = 0;
+    const lines = filtered.map((r, i) => {
+      const sub = Math.round(r.qty * r.price);
+      total += sub;
+      return `${i + 1}. [${r.date}] ${r.item}（${r.qty}${r.unit}×${r.price.toLocaleString()}）：${sub.toLocaleString()} 元 [${r.status}]`;
+    });
+    const text = `【翔大工程行 工程明細】\n${lines.join('\n')}\n--------------------------\n合計：NT$ ${total.toLocaleString()} 元`;
+
+    navigator.clipboard.writeText(text).then(() => {
+      showToast('📋 已複製明細，可直接貼上 LINE！');
+    }).catch(() => {
+      prompt('請長按全選複製下方明細：', text);
+    });
+  }
+
+  function exportCSV() {
+    const filtered = getFilteredRecords();
+    if (filtered.length === 0) {
+      alert('目前沒有可匯出的紀錄');
+      return;
+    }
+    let csv = '\uFEFF日期,案場名稱,工種分類,施工項目明細,數量,單位,單價,小計金額,付款狀態\n';
+    filtered.forEach(r => {
+      const sub = Math.round(r.qty * r.price);
+      csv += `"${r.date}","${r.site}","${r.cat}","${r.item}",${r.qty},"${r.unit}",${r.price},${sub},"${r.status}"\n`;
+    });
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `翔大工程行_記帳明細_${new Date().toISOString().slice(0,10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+    showToast('📥 已匯出 Excel (CSV) 檔案');
+  }
+
+  render();
+</script>
+</body>
+</html>
