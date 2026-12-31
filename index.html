@@ -860,19 +860,26 @@
     }
   }
 
-  function toggleStatus(id) {
+ function toggleStatus(id) {
     const rec = records.find(r => r.id === id);
     if (!rec) return;
     const order = ['已付款', '未付款', '已請款'];
     const nextIdx = (order.indexOf(rec.status) + 1) % order.length;
-    rec.status = order[nextIdx];
+    const nextStatus = order[nextIdx];
+    const itemName = rec.desc || rec.item || rec.trade || '施工項目';
+    if (!confirm(`確定要變更付款狀態嗎？\n\n案場：${rec.site}\n項目：${itemName}\n變更為：【${nextStatus}】`)) return;
+    rec.status = nextStatus;
     saveData();
     render();
     showToast(`狀態已切換為：${rec.status}`);
   }
 
   function deleteRecord(id) {
-    if (!confirm('確定要刪除這筆紀錄嗎？')) return;
+    const rec = records.find(r => r.id === id);
+    if (!rec) return;
+    const itemName = rec.desc || rec.item || rec.trade || '施工項目';
+    const amount = Number(rec.total || rec.amount || 0).toLocaleString();
+    if (!confirm(`⚠️ 確定要刪除此筆紀錄嗎？\n\n案場：${rec.site}\n項目：${itemName}\n金額：NT$ ${amount}\n\n（刪除後無法復原）`)) return;
     records = records.filter(r => r.id !== id);
     saveData();
     render();
